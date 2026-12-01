@@ -25,10 +25,10 @@ const LOT_QUOTE_UNITS = 100_000_000n; // $100 in micro-USDC
 const MAX_LOTS = 10;
 const WINDOW_BARS = 60;
 const DIP_BPS = 20n;
-const TAKE_BPS = 45n;
-const PACE_TARGET_TRADES = 25;
+const TAKE_BPS = 30n;
+const PACE_TARGET_TRADES = 30;
 const PACE_WINDOW_BARS = 240;
-const PACE_LAG = 4;
+const PACE_LAG = 2;
 const MAX_SLIPPAGE_BPS = 400;
 
 interface Lot {
@@ -95,6 +95,12 @@ await runBars({
     if (trades < paceTarget - PACE_LAG) {
       dipBps = DIP_BPS / 2n;
       takeBps = TAKE_BPS / 2n;
+    }
+    // Emergency: in the last quarter of the window, if the 20-trade bar is
+    // still out of reach, trade almost any dip and bank small bounces.
+    if (barsSeen >= 180 && trades < 18) {
+      dipBps = 5n;
+      takeBps = 12n;
     }
 
     // Sell lots that hit take-profit. (No per-lot stop: a $100 lot that fell
