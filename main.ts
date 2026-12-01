@@ -26,7 +26,6 @@ const MAX_LOTS = 10;
 const WINDOW_BARS = 60;
 const DIP_BPS = 20n;
 const TAKE_BPS = 45n;
-const STOP_BPS = 150n;
 const PACE_TARGET_TRADES = 25;
 const PACE_WINDOW_BARS = 240;
 const PACE_LAG = 4;
@@ -59,7 +58,6 @@ function trailingHigh(window: number): bigint {
 
 await runBars({
   onBatch(state: BarsState, batch: Batch): OrderInput[] {
-    if (state.warmingUp) return [];
     const bar = state.latest.get(SYMBOL);
     if (bar === undefined) return [];
     const close = BigInt(bar.c);
@@ -83,6 +81,7 @@ await runBars({
     }
 
     closes.push(close);
+    if (state.warmingUp) return [];
     barsSeen += 1;
 
     const orders: OrderInput[] = [];
@@ -98,10 +97,12 @@ await runBars({
       takeBps = TAKE_BPS / 2n;
     }
 
-    // Sell lots that hit take-profit or the wide stop.
+    // Sell lots that hit take-profit. (No per-lot stop: a $100 lot that fell
+    // below its entry is worth under $100, so the replay refuses a partial
+    // sell of it as below_min_notional — a stop here could never fill.)
     for (const lot of openLots) {
       const chg = bpsRatio(close - lot.entryPx, lot.entryPx);
-      if (chg > takeBps || chg < -STOP_BPS) {
+      if (chg > takeBps) {
         orderNo += 1;
         const sellId = `s${orderNo}`;
         lot.sellId = sellId;
